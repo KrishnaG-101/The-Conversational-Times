@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: the-conversational-times
+    runtime: python
+    plan: free
+    buildCommand: >-
+      cd frontend && npm install && npm run build &&
+      cd ../backend && pip install -r requirements.txt
+    startCommand: cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_BACKUP_API_KEY
+        sync: false
+      - key: FALLBACK_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: FALLBACK_MODEL
+        value: qwen/qwen3.8-27b
+      - key: FALLBACK_API_KEY
+        sync: false

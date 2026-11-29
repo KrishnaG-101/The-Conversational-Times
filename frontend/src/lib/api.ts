@@ -9,21 +9,23 @@ import type {
   Tone,
 } from '../types/news';
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
+
 export async function fetchHealth(): Promise<HealthStatus> {
-  const res = await fetch('/api/health');
+  const res = await fetch(`${API_BASE}/api/health`);
   if (!res.ok) throw new Error('Backend health check failed');
   return res.json() as Promise<HealthStatus>;
 }
 
 export async function fetchArticles(category?: string): Promise<ArticleSummaryItem[]> {
   const params = category ? `?category=${encodeURIComponent(category)}` : '';
-  const res = await fetch(`/api/articles${params}`);
+  const res = await fetch(`${API_BASE}/api/articles${params}`);
   if (!res.ok) throw new Error('Failed to load stories');
   return res.json() as Promise<ArticleSummaryItem[]>;
 }
 
 export async function fetchArticleDetail(slug: string): Promise<ArticleDetail> {
-  const res = await fetch(`/api/articles/${encodeURIComponent(slug)}`);
+  const res = await fetch(`${API_BASE}/api/articles/${encodeURIComponent(slug)}`);
   if (!res.ok) throw new Error('Story not found');
   return res.json() as Promise<ArticleDetail>;
 }
@@ -33,7 +35,7 @@ export async function fetchTailoredSummary(
   tone: Tone,
   length: Length,
 ): Promise<SummarizeResponse> {
-  const res = await fetch(`/api/articles/${encodeURIComponent(slug)}/summarize`, {
+  const res = await fetch(`${API_BASE}/api/articles/${encodeURIComponent(slug)}/summarize`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ tone, length }),
@@ -63,7 +65,8 @@ export async function streamChat(
   signal?: AbortSignal,
 ): Promise<void> {
   const payloadMessages = messages.map(({ role, content }) => ({ role, content }));
-  const res = await fetch(endpoint, {
+  const url = endpoint.startsWith('http') ? endpoint : `${API_BASE}${endpoint}`;
+  const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ messages: payloadMessages, tone }),

@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     fallback_model: str = "qwen/qwen3.8-27b"
 
     app_name: str = "The Conversational Times API"
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
     model_config = SettingsConfigDict(
         env_file=str(BACKEND_DIR / ".env"),

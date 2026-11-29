@@ -1,11 +1,13 @@
+from datetime import datetime
+
 import httpx
 import pytest
 
 from app.services.grounding import (
     build_search_query,
     format_grounding_context,
-    parse_duckduckgo_html,
-    parse_google_news_rss,
+    parse_duckduckgo_lite,
+    parse_rss_news,
     search_web_grounding,
 )
 
@@ -22,49 +24,65 @@ def test_build_search_query_resolves_pronouns_against_headline() -> None:
     assert "notified" in query
 
 
-def test_parse_duckduckgo_html_unwraps_uddg_urls() -> None:
+def test_build_search_query_strips_filler_dedups_and_adds_today_date() -> None:
+    query = build_search_query(
+        "Tell me about one indore run indore which happened today in indore.",
+        now=datetime(2026, 11, 29),
+    )
+    assert query == "one indore run November 29 2026"
+
+
+def test_parse_duckduckgo_lite_unwraps_uddg_urls() -> None:
     sample_html = """
-    <div class="result">
-      <a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Freuters.com%2Fnvidia">Reuters <b>NVIDIA</b> Report</a>
-      <a class="result__snippet">Trump intervened to reinstate Jensen Huang.</a>
-    </div>
+    <table>
+      <tr><td><a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Foneindorerunindore.com%2F" class='result-link'>One Indore Run Indore 2.0</a></td></tr>
+      <tr><td class='result-snippet'>25,000 runners expected on Nov 29.</td></tr>
+    </table>
     """
-    items = parse_duckduckgo_html(sample_html)
+    items = parse_duckduckgo_lite(sample_html)
     assert len(items) == 1
-    assert items[0].url == "https://reuters.com/nvidia"
-    assert items[0].title == "Reuters NVIDIA Report"
-    assert "Trump intervened" in items[0].snippet
+    assert items[0].url == "https://oneindorerunindore.com/"
+    assert items[0].title == "One Indore Run Indore 2.0"
+    assert "25,000 runners" in items[0].snippet
 
 
-def test_parse_google_news_rss_extracts_dated_items() -> None:
+def test_parse_rss_news_extracts_dated_items_and_unwraps_bing_url() -> None:
     sample_xml = """<?xml version="1.0" encoding="UTF-8"?>
     <rss version="2.0"><channel>
       <item>
-        <title>Trump sealed deal for Nvidia to rehire Jensen Huang - CNBC</title>
-        <link>https://cnbc.com/nvidia-deal</link>
-        <pubDate>Mon, 23 Nov 2026 15:08:28 GMT</pubDate>
-        <description>&lt;a href="https://cnbc.com"&gt;CNBC&lt;/a&gt; Details on the deal.</description>
+        <title>Indore Marathon Draws 20,000 People</title>
+        <link>https://www.bing.com/news/apiclick.aspx?ref=FexRss&amp;url=https%3a%2f%2ffreepressjournal.in%2findore-run</link>
+        <pubDate>Sat, 28 Nov 2026 16:00:00 GMT</pubDate>
+        <description>Mayor Pushyamitra Bhargava joined runners in Indore.</description>
       </item>
     </channel></rss>"""
-    items = parse_google_news_rss(sample_xml)
+    items = parse_rss_news(sample_xml, origin="Bing News")
     assert len(items) == 1
-    assert items[0].url == "https://cnbc.com/nvidia-deal"
-    assert items[0].published_at == "Mon, 23 Nov 2026 15:08:28 GMT"
-    assert "Details on the deal" in items[0].snippet
+    assert items[0].url == "https://freepressjournal.in/indore-run"
+    assert items[0].published_at == "Sat, 28 Nov 2026 16:00:00 GMT"
+    assert items[0].origin == "Bing News"
+    assert "Mayor Pushyamitra Bhargava" in items[0].snippet
 
 
 @pytest.mark.anyio
 async def test_search_web_grounding_merges_and_deduplicates() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        if "duckduckgo.com" in str(request.url):
+        url = str(request.url)
+        if "bing.com" in url:
             return httpx.Response(
                 200,
-                text='<a class="result__a" href="https://reuters.com/story">Reuters Story</a><a class="result__snippet">Snippet 1</a>',
+                text="""<?xml version="1.0"?><rss version="2.0"><channel>
+                <item><title>Reuters Story</title><link>https://reuters.com/story</link><pubDate>Tue, 24 Nov 2026</pubDate><description>Bing desc</description></item>
+                </channel></rss>""",
+            )
+        if "duckduckgo.com" in url:
+            return httpx.Response(
+                200,
+                text='<a href="https://reuters.com/story" class="result-link">Reuters Story</a><td class="result-snippet">Snippet 1</td>',
             )
         return httpx.Response(
             200,
             text="""<?xml version="1.0"?><rss version="2.0"><channel>
-            <item><title>Reuters Story</title><link>https://reuters.com/story</link><pubDate>Tue, 24 Nov 2026</pubDate><description>Dup</description></item>
             <item><title>CNBC Story</title><link>https://cnbc.com/story</link><pubDate>Mon, 23 Nov 2026</pubDate><description>Deal details</description></item>
             </channel></rss>""",
         )

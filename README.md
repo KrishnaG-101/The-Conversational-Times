@@ -8,11 +8,13 @@ Instead of forcing every reader through a single static article, **The Conversat
 
 ## Screenshots
 
-> Add your captured UI screenshots to `assets/` as `homepage.png` and `article-qa.png` before pushing (or capture them after starting the dev servers):
-
-| Editorial Front Page (Shadcn Light/Dark + Reading Mode) | Adaptive Article Reader & Grounded Q&A |
+| Editorial Front Page (Shadcn Light/Dark + Reading Mode) | Adaptive Article Reader & Inline Q&A |
 | :---: | :---: |
 | ![Editorial Homepage](./assets/homepage.png) | ![Article Reader & Q&A](./assets/article-qa.png) |
+
+| Persistent News Assistant Drawer ("Today's Briefing" + Live Grounding) |
+| :---: |
+| ![Ask News Assistant Drawer](./assets/ask-assistant.png) |
 
 ---
 
@@ -126,7 +128,7 @@ Open **http://127.0.0.1:5173** in your browser.
 ## Verification & Testing
 
 ```powershell
-# Backend unit tests (18 tests with mocked LLM & grounding transports)
+# Backend unit tests (20 tests with mocked LLM & grounding transports)
 cd backend
 .\.venv\Scripts\pytest.exe -v
 
@@ -139,7 +141,15 @@ npm run build
 
 ---
 
-## Deployment Notes (Render / Heroku)
-Ready for single-service or split deployment:
-- **Backend:** Run `uvicorn app.main:app --host 0.0.0.0 --port $PORT` inside `backend/` with `GEMINI_API_KEY` (and optional `FALLBACK_API_KEY`) configured in platform environment variables.
-- **Frontend:** Build static assets with `npm run build` inside `frontend/` (or configure FastAPI static serving + CORS origin for production URLs—covered in deployment setup).
+## Deployment (Render & Embarko)
+
+### Render (Single Web Service via `render.yaml`)
+FastAPI automatically serves the built `frontend/dist` React SPA when present:
+- **Build Command:** `cd frontend && npm install && npm run build && cd ../backend && pip install -r requirements.txt`
+- **Start Command:** `cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- **Health Check Path:** `/api/health`
+- **Environment Variables:** `GEMINI_API_KEY`, `GEMINI_MODEL=gemini-3.5-flash-lite`, `FALLBACK_BASE_URL=https://api.groq.com/openai/v1`, `FALLBACK_MODEL=qwen/qwen3.8-27b`, `FALLBACK_API_KEY`
+
+### Embarko (Split Frontend + Backend)
+- Deploy `backend/` as a Python service (`uvicorn app.main:app --host 0.0.0.0 --port $PORT`) with the same env vars (`*.embarko.app` CORS is already allowed).
+- Deploy `frontend/` as a static site with `VITE_API_BASE_URL=https://<your-backend>.embarko.app`.

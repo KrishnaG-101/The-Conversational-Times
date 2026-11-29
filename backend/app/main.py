@@ -1,9 +1,16 @@
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
-from app.config import get_settings
+from app.config import BACKEND_DIR, get_settings
 from app.models import HealthResponse
 from app.routers import articles, chat
+
+
+FRONTEND_DIST_DIR = BACKEND_DIR.parent / "frontend" / "dist"
 
 
 def create_app() -> FastAPI:
@@ -11,12 +18,16 @@ def create_app() -> FastAPI:
     settings = get_settings()
     application = FastAPI(title=settings.app_name, version="1.0.0")
 
+    allowed_origins = [
+        origin.strip()
+        for origin in settings.cors_origins.split(",")
+        if origin.strip()
+    ]
+
     application.add_middleware(
         CORSMiddleware,
-        allow_origins=[
-            "http://localhost:5173",
-            "http://127.0.0.1:5173",
-        ],
+        allow_origins=allowed_origins,
+        allow_origin_regex=r"https://.*\.(onrender\.com|embarko\.app)$",
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -47,6 +58,27 @@ def create_app() -> FastAPI:
                 )
             ),
         )
+
+    # Serve built Vite SPA when deployed as a single web service (e.g. Render).
+    if FRONTEND_DIST_DIR.is_dir() and (FRONTEND_DIST_DIR / "index.html").is_file():
+        assets_dir = FRONTEND_DIST_DIR / "assets"
+        if assets_dir.is_dir():
+            application.mount(
+                "/assets",
+                StaticFiles(directory=str(assets_dir)),
+                name="frontend-assets",
+            )
+
+        @application.get("/{full_path:path}", include_in_schema=False)
+        def serve_spa(full_path: str) -> FileResponse:
+            candidate = (FRONTEND_DIST_DIR / full_path).resolve()
+            if (
+                full_path
+                and candidate.is_file()
+                and FRONTEND_DIST_DIR.resolve() in candidate.parents
+            ):
+                return FileResponse(str(candidate))
+            return FileResponse(str(FRONTEND_DIST_DIR / "index.html"))
 
     return application
 
