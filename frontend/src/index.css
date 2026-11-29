@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+/* Shadcn Design Skill Tokens — Light (default) and Dark (.dark) */
+:root {
+  --primary: #000000;
+  --primary-foreground: #FFFFFF;
+  --secondary: #111111;
+  --surface: #FFFFFF;
+  --surface-elevated: #F9FAFB;
+  --text: #111827;
+  --text-muted: #4B5563;
+  --border: #E5E7EB;
+  --success: #16A34A;
+  --warning: #D97706;
+  --danger: #DC2626;
+}
+
+.dark {
+  --primary: #FFFFFF;
+  --primary-foreground: #000000;
+  --secondary: #E5E7EB;
+  --surface: #0A0A0A;
+  --surface-elevated: #141414;
+  --text: #F9FAFB;
+  --text-muted: #9CA3AF;
+  --border: #262626;
+  --success: #22C55E;
+  --warning: #F59E0B;
+  --danger: #EF4444;
+}
+
+@theme inline {
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-surface: var(--surface);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-border: var(--border);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Fira Code", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    background-color: var(--surface);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--surface);
+    color: var(--text);
+    min-height: 100vh;
+  }
+}
